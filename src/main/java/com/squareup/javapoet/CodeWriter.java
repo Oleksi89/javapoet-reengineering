@@ -15,6 +15,7 @@
  */
 package com.squareup.javapoet;
 
+import com.squareup.javapoet.format.LineWrapper;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -31,10 +32,10 @@ import java.util.regex.Pattern;
 import javax.lang.model.SourceVersion;
 import javax.lang.model.element.Modifier;
 
-import static com.squareup.javapoet.Util.checkArgument;
-import static com.squareup.javapoet.Util.checkNotNull;
-import static com.squareup.javapoet.Util.checkState;
-import static com.squareup.javapoet.Util.stringLiteralWithDoubleQuotes;
+import static com.squareup.javapoet.util.PoetUtils.checkArgument;
+import static com.squareup.javapoet.util.PoetUtils.checkNotNull;
+import static com.squareup.javapoet.util.PoetUtils.checkState;
+import static com.squareup.javapoet.util.PoetUtils.stringLiteralWithDoubleQuotes;
 import static java.lang.String.join;
 
 /**

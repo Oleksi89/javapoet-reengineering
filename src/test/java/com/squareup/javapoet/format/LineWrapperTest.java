@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package com.squareup.javapoet;
+package com.squareup.javapoet.format;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
