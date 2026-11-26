@@ -15,6 +15,7 @@
  */
 package com.squareup.javapoet;
 
+import com.squareup.javapoet.util.PoetUtils;
 import java.io.IOException;
 import java.lang.reflect.Modifier;
 import java.lang.reflect.ParameterizedType;
@@ -25,8 +26,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-import static com.squareup.javapoet.Util.checkArgument;
-import static com.squareup.javapoet.Util.checkNotNull;
+import static com.squareup.javapoet.util.PoetUtils.checkArgument;
+import static com.squareup.javapoet.util.PoetUtils.checkNotNull;
 
 public final class ParameterizedTypeName extends TypeName {
   private final ParameterizedTypeName enclosingType;
@@ -43,7 +44,7 @@ public final class ParameterizedTypeName extends TypeName {
     super(annotations);
     this.rawType = checkNotNull(rawType, "rawType == null").annotated(annotations);
     this.enclosingType = enclosingType;
-    this.typeArguments = Util.immutableList(typeArguments);
+    this.typeArguments = PoetUtils.immutableList(typeArguments);
 
     checkArgument(!this.typeArguments.isEmpty() || enclosingType != null,
         "no type arguments: %s", rawType);

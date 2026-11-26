@@ -15,6 +15,7 @@
  */
 package com.squareup.javapoet;
 
+import com.squareup.javapoet.util.PoetUtils;
 import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.IOException;
@@ -38,8 +39,8 @@ import javax.tools.JavaFileObject;
 import javax.tools.JavaFileObject.Kind;
 import javax.tools.SimpleJavaFileObject;
 
-import static com.squareup.javapoet.Util.checkArgument;
-import static com.squareup.javapoet.Util.checkNotNull;
+import static com.squareup.javapoet.util.PoetUtils.checkArgument;
+import static com.squareup.javapoet.util.PoetUtils.checkNotNull;
 import static java.nio.charset.StandardCharsets.UTF_8;
 
 /** A Java file containing a single top level class. */
@@ -69,12 +70,12 @@ public final class JavaFile {
     this.packageName = builder.packageName;
     this.typeSpec = builder.typeSpec;
     this.skipJavaLangImports = builder.skipJavaLangImports;
-    this.staticImports = Util.immutableSet(builder.staticImports);
+    this.staticImports = PoetUtils.immutableSet(builder.staticImports);
     this.indent = builder.indent;
 
     Set<String> alwaysQualifiedNames = new LinkedHashSet<>();
     fillAlwaysQualifiedNames(builder.typeSpec, alwaysQualifiedNames);
-    this.alwaysQualify = Util.immutableSet(alwaysQualifiedNames);
+    this.alwaysQualify = PoetUtils.immutableSet(alwaysQualifiedNames);
   }
 
   private void fillAlwaysQualifiedNames(TypeSpec spec, Set<String> alwaysQualifiedNames) {

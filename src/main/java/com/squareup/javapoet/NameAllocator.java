@@ -22,7 +22,7 @@ import java.util.Set;
 import java.util.UUID;
 import javax.lang.model.SourceVersion;
 
-import static com.squareup.javapoet.Util.checkNotNull;
+import static com.squareup.javapoet.util.PoetUtils.checkNotNull;
 
 /**
  * Assigns Java identifier names to avoid collisions, keywords, and invalid characters. To use,

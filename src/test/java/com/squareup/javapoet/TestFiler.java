@@ -15,6 +15,7 @@
  */
 package com.squareup.javapoet;
 
+import com.squareup.javapoet.util.PoetUtils;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.nio.file.FileSystem;
@@ -66,7 +67,7 @@ final class TestFiler implements Filer {
       CharSequence name, Element... originatingElements) throws IOException {
     String relative = name.toString().replace(".", separator) + ".java"; // Assumes well-formed.
     Path path = fileSystemRoot.resolve(relative);
-    originatingElementsMap.put(path, Util.immutableSet(Arrays.asList(originatingElements)));
+    originatingElementsMap.put(path, PoetUtils.immutableSet(Arrays.asList(originatingElements)));
     return new Source(path);
   }
 

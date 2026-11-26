@@ -15,6 +15,7 @@
  */
 package com.squareup.javapoet;
 
+import com.squareup.javapoet.util.PoetUtils;
 import java.io.IOException;
 import java.lang.reflect.Type;
 import java.util.ArrayList;
@@ -27,8 +28,8 @@ import javax.lang.model.element.ExecutableElement;
 import javax.lang.model.element.Modifier;
 import javax.lang.model.element.VariableElement;
 
-import static com.squareup.javapoet.Util.checkArgument;
-import static com.squareup.javapoet.Util.checkNotNull;
+import static com.squareup.javapoet.util.PoetUtils.checkArgument;
+import static com.squareup.javapoet.util.PoetUtils.checkNotNull;
 
 /** A generated parameter declaration. */
 public final class ParameterSpec {
@@ -40,8 +41,8 @@ public final class ParameterSpec {
 
   private ParameterSpec(Builder builder) {
     this.name = checkNotNull(builder.name, "name == null");
-    this.annotations = Util.immutableList(builder.annotations);
-    this.modifiers = Util.immutableSet(builder.modifiers);
+    this.annotations = PoetUtils.immutableList(builder.annotations);
+    this.modifiers = PoetUtils.immutableSet(builder.modifiers);
     this.type = checkNotNull(builder.type, "type == null");
     this.javadoc = builder.javadoc.build();
   }

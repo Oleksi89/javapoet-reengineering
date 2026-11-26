@@ -15,6 +15,7 @@
  */
 package com.squareup.javapoet;
 
+import com.squareup.javapoet.util.PoetUtils;
 import java.io.IOException;
 import java.lang.reflect.Type;
 import java.lang.reflect.WildcardType;
@@ -26,7 +27,7 @@ import java.util.Map;
 import javax.lang.model.element.TypeParameterElement;
 import javax.lang.model.type.TypeMirror;
 
-import static com.squareup.javapoet.Util.checkArgument;
+import static com.squareup.javapoet.util.PoetUtils.checkArgument;
 
 public final class WildcardTypeName extends TypeName {
   public final List<TypeName> upperBounds;
@@ -39,8 +40,8 @@ public final class WildcardTypeName extends TypeName {
   private WildcardTypeName(List<TypeName> upperBounds, List<TypeName> lowerBounds,
       List<AnnotationSpec> annotations) {
     super(annotations);
-    this.upperBounds = Util.immutableList(upperBounds);
-    this.lowerBounds = Util.immutableList(lowerBounds);
+    this.upperBounds = PoetUtils.immutableList(upperBounds);
+    this.lowerBounds = PoetUtils.immutableList(lowerBounds);
 
     checkArgument(this.upperBounds.size() == 1, "unexpected extends bounds: %s", upperBounds);
     for (TypeName upperBound : this.upperBounds) {

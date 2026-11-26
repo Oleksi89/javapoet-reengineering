@@ -15,6 +15,7 @@
  */
 package com.squareup.javapoet;
 
+import com.squareup.javapoet.util.PoetUtils;
 import java.io.IOException;
 import java.lang.reflect.GenericArrayType;
 import java.lang.reflect.ParameterizedType;
@@ -100,7 +101,7 @@ public class TypeName {
 
   private TypeName(String keyword, List<AnnotationSpec> annotations) {
     this.keyword = keyword;
-    this.annotations = Util.immutableList(annotations);
+    this.annotations = PoetUtils.immutableList(annotations);
   }
 
   // Package-private constructor to prevent third-party subclasses.
@@ -113,7 +114,7 @@ public class TypeName {
   }
 
   public TypeName annotated(List<AnnotationSpec> annotations) {
-    Util.checkNotNull(annotations, "annotations == null");
+    PoetUtils.checkNotNull(annotations, "annotations == null");
     return new TypeName(keyword, concatAnnotations(annotations));
   }
 

@@ -15,6 +15,7 @@
  */
 package com.squareup.javapoet;
 
+import com.squareup.javapoet.util.PoetUtils;
 import java.io.IOException;
 import java.lang.reflect.Type;
 import java.util.ArrayList;
@@ -35,9 +36,9 @@ import javax.lang.model.type.TypeMirror;
 import javax.lang.model.type.TypeVariable;
 import javax.lang.model.util.Types;
 
-import static com.squareup.javapoet.Util.checkArgument;
-import static com.squareup.javapoet.Util.checkNotNull;
-import static com.squareup.javapoet.Util.checkState;
+import static com.squareup.javapoet.util.PoetUtils.checkArgument;
+import static com.squareup.javapoet.util.PoetUtils.checkNotNull;
+import static com.squareup.javapoet.util.PoetUtils.checkState;
 
 /** A generated constructor or method declaration. */
 public final class MethodSpec {
@@ -64,13 +65,13 @@ public final class MethodSpec {
 
     this.name = checkNotNull(builder.name, "name == null");
     this.javadoc = builder.javadoc.build();
-    this.annotations = Util.immutableList(builder.annotations);
-    this.modifiers = Util.immutableSet(builder.modifiers);
-    this.typeVariables = Util.immutableList(builder.typeVariables);
+    this.annotations = PoetUtils.immutableList(builder.annotations);
+    this.modifiers = PoetUtils.immutableSet(builder.modifiers);
+    this.typeVariables = PoetUtils.immutableList(builder.typeVariables);
     this.returnType = builder.returnType;
-    this.parameters = Util.immutableList(builder.parameters);
+    this.parameters = PoetUtils.immutableList(builder.parameters);
     this.varargs = builder.varargs;
-    this.exceptions = Util.immutableList(builder.exceptions);
+    this.exceptions = PoetUtils.immutableList(builder.exceptions);
     this.defaultValue = builder.defaultValue;
     this.code = code;
   }

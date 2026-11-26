@@ -15,6 +15,7 @@
  */
 package com.squareup.javapoet;
 
+import com.squareup.javapoet.util.PoetUtils;
 import java.io.IOException;
 import java.lang.annotation.Annotation;
 import java.lang.reflect.Array;
@@ -36,9 +37,9 @@ import javax.lang.model.element.VariableElement;
 import javax.lang.model.type.TypeMirror;
 import javax.lang.model.util.SimpleAnnotationValueVisitor8;
 
-import static com.squareup.javapoet.Util.characterLiteralWithoutSingleQuotes;
-import static com.squareup.javapoet.Util.checkArgument;
-import static com.squareup.javapoet.Util.checkNotNull;
+import static com.squareup.javapoet.util.PoetUtils.characterLiteralWithoutSingleQuotes;
+import static com.squareup.javapoet.util.PoetUtils.checkArgument;
+import static com.squareup.javapoet.util.PoetUtils.checkNotNull;
 
 /** A generated annotation on a declaration. */
 public final class AnnotationSpec {
@@ -49,7 +50,7 @@ public final class AnnotationSpec {
 
   private AnnotationSpec(Builder builder) {
     this.type = builder.type;
-    this.members = Util.immutableMultimap(builder.members);
+    this.members = PoetUtils.immutableMultimap(builder.members);
   }
 
   void emit(CodeWriter codeWriter, boolean inline) throws IOException {

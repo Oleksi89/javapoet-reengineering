@@ -15,6 +15,7 @@
  */
 package com.squareup.javapoet;
 
+import com.squareup.javapoet.util.PoetUtils;
 import java.io.IOException;
 import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.Type;
@@ -39,10 +40,10 @@ import javax.lang.model.type.NoType;
 import javax.lang.model.type.TypeMirror;
 import javax.lang.model.util.ElementFilter;
 
-import static com.squareup.javapoet.Util.checkArgument;
-import static com.squareup.javapoet.Util.checkNotNull;
-import static com.squareup.javapoet.Util.checkState;
-import static com.squareup.javapoet.Util.requireExactlyOneOf;
+import static com.squareup.javapoet.util.PoetUtils.checkArgument;
+import static com.squareup.javapoet.util.PoetUtils.checkNotNull;
+import static com.squareup.javapoet.util.PoetUtils.checkState;
+import static com.squareup.javapoet.util.PoetUtils.requireExactlyOneOf;
 
 /** A generated class, interface, or enum declaration. */
 public final class TypeSpec {
@@ -70,18 +71,18 @@ public final class TypeSpec {
     this.name = builder.name;
     this.anonymousTypeArguments = builder.anonymousTypeArguments;
     this.javadoc = builder.javadoc.build();
-    this.annotations = Util.immutableList(builder.annotations);
-    this.modifiers = Util.immutableSet(builder.modifiers);
-    this.typeVariables = Util.immutableList(builder.typeVariables);
+    this.annotations = PoetUtils.immutableList(builder.annotations);
+    this.modifiers = PoetUtils.immutableSet(builder.modifiers);
+    this.typeVariables = PoetUtils.immutableList(builder.typeVariables);
     this.superclass = builder.superclass;
-    this.superinterfaces = Util.immutableList(builder.superinterfaces);
-    this.enumConstants = Util.immutableMap(builder.enumConstants);
-    this.fieldSpecs = Util.immutableList(builder.fieldSpecs);
+    this.superinterfaces = PoetUtils.immutableList(builder.superinterfaces);
+    this.enumConstants = PoetUtils.immutableMap(builder.enumConstants);
+    this.fieldSpecs = PoetUtils.immutableList(builder.fieldSpecs);
     this.staticBlock = builder.staticBlock.build();
     this.initializerBlock = builder.initializerBlock.build();
-    this.methodSpecs = Util.immutableList(builder.methodSpecs);
-    this.typeSpecs = Util.immutableList(builder.typeSpecs);
-    this.alwaysQualifiedNames = Util.immutableSet(builder.alwaysQualifiedNames);
+    this.methodSpecs = PoetUtils.immutableList(builder.methodSpecs);
+    this.typeSpecs = PoetUtils.immutableList(builder.typeSpecs);
+    this.alwaysQualifiedNames = PoetUtils.immutableSet(builder.alwaysQualifiedNames);
 
     nestedTypesSimpleNames = new HashSet<>(builder.typeSpecs.size());
     List<Element> originatingElementsMutable = new ArrayList<>();
@@ -91,7 +92,7 @@ public final class TypeSpec {
       originatingElementsMutable.addAll(typeSpec.originatingElements);
     }
 
-    this.originatingElements = Util.immutableList(originatingElementsMutable);
+    this.originatingElements = PoetUtils.immutableList(originatingElementsMutable);
   }
 
   /**
@@ -215,7 +216,7 @@ public final class TypeSpec {
 
         codeWriter.emitJavadoc(javadoc);
         codeWriter.emitAnnotations(annotations, false);
-        codeWriter.emitModifiers(modifiers, Util.union(implicitModifiers, kind.asMemberModifiers));
+        codeWriter.emitModifiers(modifiers, PoetUtils.union(implicitModifiers, kind.asMemberModifiers));
         if (kind == Kind.ANNOTATION) {
           codeWriter.emit("$L $L", "@interface", name);
         } else {
@@ -375,10 +376,10 @@ public final class TypeSpec {
         Collections.emptySet()),
 
     INTERFACE(
-        Util.immutableSet(Arrays.asList(Modifier.PUBLIC, Modifier.STATIC, Modifier.FINAL)),
-        Util.immutableSet(Arrays.asList(Modifier.PUBLIC, Modifier.ABSTRACT)),
-        Util.immutableSet(Arrays.asList(Modifier.PUBLIC, Modifier.STATIC)),
-        Util.immutableSet(Collections.singletonList(Modifier.STATIC))),
+        PoetUtils.immutableSet(Arrays.asList(Modifier.PUBLIC, Modifier.STATIC, Modifier.FINAL)),
+        PoetUtils.immutableSet(Arrays.asList(Modifier.PUBLIC, Modifier.ABSTRACT)),
+        PoetUtils.immutableSet(Arrays.asList(Modifier.PUBLIC, Modifier.STATIC)),
+        PoetUtils.immutableSet(Collections.singletonList(Modifier.STATIC))),
 
     ENUM(
         Collections.emptySet(),
@@ -387,10 +388,10 @@ public final class TypeSpec {
         Collections.singleton(Modifier.STATIC)),
 
     ANNOTATION(
-        Util.immutableSet(Arrays.asList(Modifier.PUBLIC, Modifier.STATIC, Modifier.FINAL)),
-        Util.immutableSet(Arrays.asList(Modifier.PUBLIC, Modifier.ABSTRACT)),
-        Util.immutableSet(Arrays.asList(Modifier.PUBLIC, Modifier.STATIC)),
-        Util.immutableSet(Collections.singletonList(Modifier.STATIC)));
+        PoetUtils.immutableSet(Arrays.asList(Modifier.PUBLIC, Modifier.STATIC, Modifier.FINAL)),
+        PoetUtils.immutableSet(Arrays.asList(Modifier.PUBLIC, Modifier.ABSTRACT)),
+        PoetUtils.immutableSet(Arrays.asList(Modifier.PUBLIC, Modifier.STATIC)),
+        PoetUtils.immutableSet(Collections.singletonList(Modifier.STATIC)));
 
     private final Set<Modifier> implicitFieldModifiers;
     private final Set<Modifier> implicitMethodModifiers;

@@ -25,7 +25,7 @@ import java.util.Map;
 import javax.lang.model.element.TypeParameterElement;
 import javax.lang.model.type.ArrayType;
 
-import static com.squareup.javapoet.Util.checkNotNull;
+import static com.squareup.javapoet.util.PoetUtils.checkNotNull;
 
 public final class ArrayTypeName extends TypeName {
   public final TypeName componentType;
