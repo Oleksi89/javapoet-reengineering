@@ -15,19 +15,18 @@
  */
 package com.squareup.javapoet;
 
+import com.squareup.javapoet.parser.FormatToken;
+import com.squareup.javapoet.parser.FormatTokenParser;
+import com.squareup.javapoet.util.PoetUtils;
+
 import java.io.IOException;
-import java.lang.reflect.Type;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 import java.util.stream.Collector;
 import java.util.stream.StreamSupport;
-import javax.lang.model.element.Element;
-import javax.lang.model.type.TypeMirror;
 
-import static com.squareup.javapoet.Util.checkArgument;
+import static com.squareup.javapoet.util.PoetUtils.checkArgument;
 
 /**
  * A fragment of a .java file, potentially containing declarations, statements, and documentation.
@@ -50,7 +49,7 @@ import static com.squareup.javapoet.Util.checkArgument;
  *       that. For example, {@code 6" sandwich} is emitted {@code "6\" sandwich"}.
  *   <li>{@code $T} emits a <em>type</em> reference. Types will be imported if possible. Arguments
  *       for types may be {@linkplain Class classes}, {@linkplain javax.lang.model.type.TypeMirror
-,*       type mirrors}, and {@linkplain javax.lang.model.element.Element elements}.
+ * ,*       type mirrors}, and {@linkplain javax.lang.model.element.Element elements}.
  *   <li>{@code $$} emits a dollar sign.
  *   <li>{@code $W} emits a space or a newline, depending on its position on the line. This prefers
  *       to wrap lines before 100 columns.
@@ -63,35 +62,44 @@ import static com.squareup.javapoet.Util.checkArgument;
  * </ul>
  */
 public final class CodeBlock {
-  private static final Pattern NAMED_ARGUMENT =
-      Pattern.compile("\\$(?<argumentName>[\\w_]+):(?<typeChar>[\\w]).*");
-  private static final Pattern LOWERCASE = Pattern.compile("[a-z]+[\\w_]*");
-
-  /** A heterogeneous list containing string literals and value placeholders. */
+  /**
+   * A heterogeneous list containing string literals and value placeholders.
+   */
   final List<String> formatParts;
   final List<Object> args;
 
   private CodeBlock(Builder builder) {
-    this.formatParts = Util.immutableList(builder.formatParts);
-    this.args = Util.immutableList(builder.args);
+    this.formatParts = PoetUtils.immutableList(builder.formatParts);
+    this.args = PoetUtils.immutableList(builder.args);
+  }
+
+  public List<String> formatParts() {
+    return formatParts;
+  }
+
+  public List<Object> args() {
+    return args;
   }
 
   public boolean isEmpty() {
     return formatParts.isEmpty();
   }
 
-  @Override public boolean equals(Object o) {
+  @Override
+  public boolean equals(Object o) {
     if (this == o) return true;
     if (o == null) return false;
     if (getClass() != o.getClass()) return false;
     return toString().equals(o.toString());
   }
 
-  @Override public int hashCode() {
+  @Override
+  public int hashCode() {
     return toString().hashCode();
   }
 
-  @Override public String toString() {
+  @Override
+  public String toString() {
     StringBuilder out = new StringBuilder();
     try {
       new CodeWriter(out).emit(this);
@@ -140,8 +148,8 @@ public final class CodeBlock {
         CodeBlockJoiner::add,
         CodeBlockJoiner::merge,
         joiner -> {
-            builder.add(CodeBlock.of("$N", suffix));
-            return joiner.join();
+          builder.add(CodeBlock.of("$N", suffix));
+          return joiner.join();
         });
   }
 
@@ -173,55 +181,32 @@ public final class CodeBlock {
      * <p>Named arguments specify their name after the '$' followed by : and the corresponding type
      * character. Argument names consist of characters in {@code a-z, A-Z, 0-9, and _} and must
      * start with a lowercase character.
-     *
-     * <p>For example, to refer to the type {@link java.lang.Integer} with the argument name {@code
-     * clazz} use a format string containing {@code $clazz:T} and include the key {@code clazz} with
-     * value {@code java.lang.Integer.class} in the argument map.
      */
     public Builder addNamed(String format, Map<String, ?> arguments) {
-      int p = 0;
-
       for (String argument : arguments.keySet()) {
-        checkArgument(LOWERCASE.matcher(argument).matches(),
+        checkArgument(FormatTokenParser.isValidArgumentName(argument),
             "argument '%s' must start with a lowercase character", argument);
       }
 
-      while (p < format.length()) {
-        int nextP = format.indexOf("$", p);
-        if (nextP == -1) {
-          formatParts.add(format.substring(p));
-          break;
-        }
-
-        if (p != nextP) {
-          formatParts.add(format.substring(p, nextP));
-          p = nextP;
-        }
-
-        Matcher matcher = null;
-        int colon = format.indexOf(':', p);
-        if (colon != -1) {
-          int endIndex = Math.min(colon + 2, format.length());
-          matcher = NAMED_ARGUMENT.matcher(format.substring(p, endIndex));
-        }
-        if (matcher != null && matcher.lookingAt()) {
-          String argumentName = matcher.group("argumentName");
-          checkArgument(arguments.containsKey(argumentName), "Missing named argument for $%s",
-              argumentName);
-          char formatChar = matcher.group("typeChar").charAt(0);
-          addArgument(format, formatChar, arguments.get(argumentName));
-          formatParts.add("$" + formatChar);
-          p += matcher.regionEnd();
-        } else {
-          checkArgument(p < format.length() - 1, "dangling $ at end");
-          checkArgument(isNoArgPlaceholder(format.charAt(p + 1)),
-              "unknown format $%s at %s in '%s'", format.charAt(p + 1), p + 1, format);
-          formatParts.add(format.substring(p, p + 2));
-          p += 2;
-        }
+      List<FormatToken> tokens = FormatTokenParser.parseNamed(format);
+      for (FormatToken token : tokens) {
+        bindNamedToken(format, token, arguments);
       }
-
       return this;
+    }
+
+    private void bindNamedToken(String format, FormatToken token, Map<String, ?> arguments) {
+      if (!token.requiresArgument()) {
+        formatParts.add(token.formatPart());
+        return;
+      }
+      String argumentName = token.argumentName();
+      checkArgument(arguments.containsKey(argumentName),
+          "Missing named argument for $%s", argumentName);
+      Object converted = ArgumentConverter.convert(
+          format, token.placeholderChar(), arguments.get(argumentName));
+      this.args.add(converted);
+      formatParts.add(token.formatPart());
     }
 
     /**
@@ -230,139 +215,34 @@ public final class CodeBlock {
      * <p>Relative arguments map 1:1 with the placeholders in the format string.
      *
      * <p>Positional arguments use an index after the placeholder to identify which argument index
-     * to use. For example, for a literal to reference the 3rd argument: "$3L" (1 based index)
-     *
-     * <p>Mixing relative and positional arguments in a call to add is invalid and will result in an
-     * error.
+     * to use. For example, for a literal to reference the 3rd argument: "$3L" (1 based index).
      */
     public Builder add(String format, Object... args) {
-      boolean hasRelative = false;
-      boolean hasIndexed = false;
+      List<FormatToken> tokens = FormatTokenParser.parsePositional(format);
+      PositionalBindingState state = new PositionalBindingState(args.length);
 
-      int relativeParameterCount = 0;
-      int[] indexedParameterCount = new int[args.length];
-
-      for (int p = 0; p < format.length(); ) {
-        if (format.charAt(p) != '$') {
-          int nextP = format.indexOf('$', p + 1);
-          if (nextP == -1) nextP = format.length();
-          formatParts.add(format.substring(p, nextP));
-          p = nextP;
-          continue;
-        }
-
-        p++; // '$'.
-
-        // Consume zero or more digits, leaving 'c' as the first non-digit char after the '$'.
-        int indexStart = p;
-        char c;
-        do {
-          checkArgument(p < format.length(), "dangling format characters in '%s'", format);
-          c = format.charAt(p++);
-        } while (c >= '0' && c <= '9');
-        int indexEnd = p - 1;
-
-        // If 'c' doesn't take an argument, we're done.
-        if (isNoArgPlaceholder(c)) {
-          checkArgument(
-              indexStart == indexEnd, "$$, $>, $<, $[, $], $W, and $Z may not have an index");
-          formatParts.add("$" + c);
-          continue;
-        }
-
-        // Find either the indexed argument, or the relative argument. (0-based).
-        int index;
-        if (indexStart < indexEnd) {
-          index = Integer.parseInt(format.substring(indexStart, indexEnd)) - 1;
-          hasIndexed = true;
-          if (args.length > 0) {
-            indexedParameterCount[index % args.length]++; // modulo is needed, checked below anyway
-          }
-        } else {
-          index = relativeParameterCount;
-          hasRelative = true;
-          relativeParameterCount++;
-        }
-
-        checkArgument(index >= 0 && index < args.length,
-            "index %d for '%s' not in range (received %s arguments)",
-            index + 1, format.substring(indexStart - 1, indexEnd + 1), args.length);
-        checkArgument(!hasIndexed || !hasRelative, "cannot mix indexed and positional parameters");
-
-        addArgument(format, c, args[index]);
-
-        formatParts.add("$" + c);
+      for (FormatToken token : tokens) {
+        bindPositionalToken(format, token, args, state);
       }
-
-      if (hasRelative) {
-        checkArgument(relativeParameterCount >= args.length,
-            "unused arguments: expected %s, received %s", relativeParameterCount, args.length);
-      }
-      if (hasIndexed) {
-        List<String> unused = new ArrayList<>();
-        for (int i = 0; i < args.length; i++) {
-          if (indexedParameterCount[i] == 0) {
-            unused.add("$" + (i + 1));
-          }
-        }
-        String s = unused.size() == 1 ? "" : "s";
-        checkArgument(unused.isEmpty(), "unused argument%s: %s", s, String.join(", ", unused));
-      }
+      state.verifyAllArgumentsUsed(args.length);
       return this;
     }
 
-    private boolean isNoArgPlaceholder(char c) {
-      return c == '$' || c == '>' || c == '<' || c == '[' || c == ']' || c == 'W' || c == 'Z';
-    }
-
-    private void addArgument(String format, char c, Object arg) {
-      switch (c) {
-        case 'N':
-          this.args.add(argToName(arg));
-          break;
-        case 'L':
-          this.args.add(argToLiteral(arg));
-          break;
-        case 'S':
-          this.args.add(argToString(arg));
-          break;
-        case 'T':
-          this.args.add(argToType(arg));
-          break;
-        default:
-          throw new IllegalArgumentException(
-              String.format("invalid format string: '%s'", format));
+    private void bindPositionalToken(
+        String format, FormatToken token, Object[] args, PositionalBindingState state) {
+      if (!token.requiresArgument()) {
+        formatParts.add(token.formatPart());
+        return;
       }
-    }
-
-    private String argToName(Object o) {
-      if (o instanceof CharSequence) return o.toString();
-      if (o instanceof ParameterSpec) return ((ParameterSpec) o).name;
-      if (o instanceof FieldSpec) return ((FieldSpec) o).name;
-      if (o instanceof MethodSpec) return ((MethodSpec) o).name;
-      if (o instanceof TypeSpec) return ((TypeSpec) o).name;
-      throw new IllegalArgumentException("expected name but was " + o);
-    }
-
-    private Object argToLiteral(Object o) {
-      return o;
-    }
-
-    private String argToString(Object o) {
-      return o != null ? String.valueOf(o) : null;
-    }
-
-    private TypeName argToType(Object o) {
-      if (o instanceof TypeName) return (TypeName) o;
-      if (o instanceof TypeMirror) return TypeName.get((TypeMirror) o);
-      if (o instanceof Element) return TypeName.get(((Element) o).asType());
-      if (o instanceof Type) return TypeName.get((Type) o);
-      throw new IllegalArgumentException("expected type but was " + o);
+      int index = state.resolveIndex(token, args.length);
+      this.args.add(ArgumentConverter.convert(format, token.placeholderChar(), args[index]));
+      formatParts.add(token.formatPart());
     }
 
     /**
-     * @param controlFlow the control flow construct and its code, such as "if (foo == 5)".
-     * Shouldn't contain braces or newline characters.
+     * Begins a control flow construct such as {@code if (foo == 5)}.
+     *
+     * @param controlFlow the control flow construct without braces or newline characters.
      */
     public Builder beginControlFlow(String controlFlow, Object... args) {
       add(controlFlow + " {\n", args);
@@ -371,8 +251,9 @@ public final class CodeBlock {
     }
 
     /**
-     * @param controlFlow the control flow construct and its code, such as "else if (foo == 10)".
-     *     Shouldn't contain braces or newline characters.
+     * Continues a control flow construct such as {@code else if (foo == 10)}.
+     *
+     * @param controlFlow the control flow construct without braces or newline characters.
      */
     public Builder nextControlFlow(String controlFlow, Object... args) {
       unindent();
@@ -388,8 +269,9 @@ public final class CodeBlock {
     }
 
     /**
-     * @param controlFlow the optional control flow construct and its code, such as
-     *     "while(foo == 20)". Only used for "do/while" control flows.
+     * Ends a control flow construct with a trailing clause such as {@code while (foo == 20)}.
+     *
+     * @param controlFlow the trailing clause for do/while control flows.
      */
     public Builder endControlFlow(String controlFlow, Object... args) {
       unindent();
@@ -432,6 +314,61 @@ public final class CodeBlock {
 
     public CodeBlock build() {
       return new CodeBlock(this);
+    }
+  }
+
+  private static final class PositionalBindingState {
+    private final int[] indexedCounts;
+    private boolean hasRelative;
+    private boolean hasIndexed;
+    private int relativeCount;
+
+    PositionalBindingState(int argCount) {
+      this.indexedCounts = new int[argCount];
+    }
+
+    int resolveIndex(FormatToken token, int argCount) {
+      int index;
+      if (token.isIndexed()) {
+        index = token.argumentIndex();
+        hasIndexed = true;
+      } else {
+        index = relativeCount;
+        hasRelative = true;
+        relativeCount++;
+      }
+
+      checkArgument(index >= 0 && index < argCount,
+          "index %d for '%s' not in range (received %s arguments)",
+          index + 1, token.rawPlaceholder(), argCount);
+      checkArgument(!hasIndexed || !hasRelative,
+          "cannot mix indexed and positional parameters");
+
+      if (token.isIndexed()) {
+        indexedCounts[index]++;
+      }
+      return index;
+    }
+
+    void verifyAllArgumentsUsed(int argCount) {
+      if (hasRelative) {
+        checkArgument(relativeCount >= argCount,
+            "unused arguments: expected %s, received %s", relativeCount, argCount);
+      }
+      if (hasIndexed) {
+        verifyIndexedArgumentsUsed(argCount);
+      }
+    }
+
+    private void verifyIndexedArgumentsUsed(int argCount) {
+      List<String> unused = new ArrayList<>();
+      for (int i = 0; i < argCount; i++) {
+        if (indexedCounts[i] == 0) {
+          unused.add("$" + (i + 1));
+        }
+      }
+      String suffix = unused.size() == 1 ? "" : "s";
+      checkArgument(unused.isEmpty(), "unused argument%s: %s", suffix, String.join(", ", unused));
     }
   }
 
