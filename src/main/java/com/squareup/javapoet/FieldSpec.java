@@ -18,7 +18,6 @@ package com.squareup.javapoet;
 import com.squareup.javapoet.util.PoetUtils;
 import java.io.IOException;
 import java.lang.reflect.Type;
-import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Set;
@@ -39,8 +38,8 @@ public final class FieldSpec {
   public final CodeBlock initializer;
 
   private FieldSpec(Builder builder) {
-    this.type = checkNotNull(builder.type, "type == null");
-    this.name = checkNotNull(builder.name, "name == null");
+    this.type = builder.type;
+    this.name = builder.name;
     this.javadoc = builder.javadoc.build();
     this.annotations = PoetUtils.immutableList(builder.annotations);
     this.modifiers = PoetUtils.immutableSet(builder.modifiers);
@@ -107,55 +106,18 @@ public final class FieldSpec {
     return builder;
   }
 
-  public static final class Builder {
+  public static final class Builder extends AbstractSpecBuilder<Builder, FieldSpec> {
     private final TypeName type;
     private final String name;
 
-    private final CodeBlock.Builder javadoc = CodeBlock.builder();
     private CodeBlock initializer = null;
-
-    public final List<AnnotationSpec> annotations = new ArrayList<>();
-    public final List<Modifier> modifiers = new ArrayList<>();
 
     private Builder(TypeName type, String name) {
       this.type = type;
       this.name = name;
     }
 
-    public Builder addJavadoc(String format, Object... args) {
-      javadoc.add(format, args);
-      return this;
-    }
-
-    public Builder addJavadoc(CodeBlock block) {
-      javadoc.add(block);
-      return this;
-    }
-
-    public Builder addAnnotations(Iterable<AnnotationSpec> annotationSpecs) {
-      checkArgument(annotationSpecs != null, "annotationSpecs == null");
-      for (AnnotationSpec annotationSpec : annotationSpecs) {
-        this.annotations.add(annotationSpec);
-      }
-      return this;
-    }
-
-    public Builder addAnnotation(AnnotationSpec annotationSpec) {
-      this.annotations.add(annotationSpec);
-      return this;
-    }
-
-    public Builder addAnnotation(ClassName annotation) {
-      this.annotations.add(AnnotationSpec.builder(annotation).build());
-      return this;
-    }
-
-    public Builder addAnnotation(Class<?> annotation) {
-      return addAnnotation(ClassName.get(annotation));
-    }
-
-    public Builder addModifiers(Modifier... modifiers) {
-      Collections.addAll(this.modifiers, modifiers);
+    @Override protected Builder self() {
       return this;
     }
 
@@ -169,7 +131,12 @@ public final class FieldSpec {
       return this;
     }
 
-    public FieldSpec build() {
+    @Override protected void validate() {
+      checkNotNull(type, "type == null");
+      checkNotNull(name, "name == null");
+    }
+
+    @Override protected FieldSpec createSpec() {
       return new FieldSpec(this);
     }
   }
