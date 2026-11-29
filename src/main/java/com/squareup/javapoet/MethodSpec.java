@@ -57,12 +57,6 @@ public final class MethodSpec {
   public final CodeBlock defaultValue;
 
   private MethodSpec(Builder builder) {
-    CodeBlock code = builder.code.build();
-    checkArgument(code.isEmpty() || !builder.modifiers.contains(Modifier.ABSTRACT),
-        "abstract method %s cannot have code", builder.name);
-    checkArgument(!builder.varargs || lastParameterIsArray(builder.parameters),
-        "last parameter of varargs method %s must be an array", builder.name);
-
     this.name = checkNotNull(builder.name, "name == null");
     this.javadoc = builder.javadoc.build();
     this.annotations = PoetUtils.immutableList(builder.annotations);
@@ -73,12 +67,7 @@ public final class MethodSpec {
     this.varargs = builder.varargs;
     this.exceptions = PoetUtils.immutableList(builder.exceptions);
     this.defaultValue = builder.defaultValue;
-    this.code = code;
-  }
-
-  private boolean lastParameterIsArray(List<ParameterSpec> parameters) {
-    return !parameters.isEmpty()
-        && TypeName.asArray((parameters.get(parameters.size() - 1).type)) != null;
+    this.code = builder.code.build();
   }
 
   void emit(CodeWriter codeWriter, String enclosingName, Set<Modifier> implicitModifiers)
@@ -292,10 +281,9 @@ public final class MethodSpec {
     return builder;
   }
 
-  public static final class Builder {
+  public static final class Builder extends AbstractSpecBuilder<Builder, MethodSpec> {
     private String name;
 
-    private final CodeBlock.Builder javadoc = CodeBlock.builder();
     private TypeName returnType;
     private final Set<TypeName> exceptions = new LinkedHashSet<>();
     private final CodeBlock.Builder code = CodeBlock.builder();
@@ -303,12 +291,14 @@ public final class MethodSpec {
     private CodeBlock defaultValue;
 
     public final List<TypeVariableName> typeVariables = new ArrayList<>();
-    public final List<AnnotationSpec> annotations = new ArrayList<>();
-    public final List<Modifier> modifiers = new ArrayList<>();
     public final List<ParameterSpec> parameters = new ArrayList<>();
 
     private Builder(String name) {
       setName(name);
+    }
+
+    @Override protected Builder self() {
+      return this;
     }
 
     public Builder setName(String name) {
@@ -320,50 +310,8 @@ public final class MethodSpec {
       return this;
     }
 
-    public Builder addJavadoc(String format, Object... args) {
-      javadoc.add(format, args);
-      return this;
-    }
-
-    public Builder addJavadoc(CodeBlock block) {
-      javadoc.add(block);
-      return this;
-    }
-
-    public Builder addAnnotations(Iterable<AnnotationSpec> annotationSpecs) {
-      checkArgument(annotationSpecs != null, "annotationSpecs == null");
-      for (AnnotationSpec annotationSpec : annotationSpecs) {
-        this.annotations.add(annotationSpec);
-      }
-      return this;
-    }
-
-    public Builder addAnnotation(AnnotationSpec annotationSpec) {
-      this.annotations.add(annotationSpec);
-      return this;
-    }
-
-    public Builder addAnnotation(ClassName annotation) {
-      this.annotations.add(AnnotationSpec.builder(annotation).build());
-      return this;
-    }
-
-    public Builder addAnnotation(Class<?> annotation) {
-      return addAnnotation(ClassName.get(annotation));
-    }
-
-    public Builder addModifiers(Modifier... modifiers) {
-      checkNotNull(modifiers, "modifiers == null");
-      Collections.addAll(this.modifiers, modifiers);
-      return this;
-    }
-
     public Builder addModifiers(Iterable<Modifier> modifiers) {
-      checkNotNull(modifiers, "modifiers == null");
-      for (Modifier modifier : modifiers) {
-        this.modifiers.add(modifier);
-      }
-      return this;
+      return addModifierIterable(modifiers);
     }
 
     public Builder addTypeVariables(Iterable<TypeVariableName> typeVariables) {
@@ -532,8 +480,20 @@ public final class MethodSpec {
       return this;
     }
 
-    public MethodSpec build() {
+    @Override protected void validate() {
+      checkArgument(code.isEmpty() || !modifiers.contains(Modifier.ABSTRACT),
+          "abstract method %s cannot have code", name);
+      checkArgument(!varargs || lastParameterIsArray(),
+          "last parameter of varargs method %s must be an array", name);
+    }
+
+    @Override protected MethodSpec createSpec() {
       return new MethodSpec(this);
+    }
+
+    private boolean lastParameterIsArray() {
+      return !parameters.isEmpty()
+          && TypeName.asArray(parameters.get(parameters.size() - 1).type) != null;
     }
   }
 }

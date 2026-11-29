@@ -16,6 +16,7 @@
 package com.squareup.javapoet;
 
 import com.squareup.javapoet.util.PoetUtils;
+
 import java.io.IOException;
 import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.Type;
@@ -216,7 +217,8 @@ public final class TypeSpec {
 
         codeWriter.emitJavadoc(javadoc);
         codeWriter.emitAnnotations(annotations, false);
-        codeWriter.emitModifiers(modifiers, PoetUtils.union(implicitModifiers, kind.asMemberModifiers));
+        codeWriter.emitModifiers(modifiers,
+            PoetUtils.union(implicitModifiers, kind.asMemberModifiers));
         if (kind == Kind.ANNOTATION) {
           codeWriter.emit("$L $L", "@interface", name);
         } else {
@@ -257,7 +259,6 @@ public final class TypeSpec {
         }
 
         codeWriter.popType();
-
         codeWriter.emit(" {\n");
       }
 
@@ -265,9 +266,9 @@ public final class TypeSpec {
       codeWriter.indent();
       boolean firstMember = true;
       boolean needsSeparator = kind == Kind.ENUM
-              && (!fieldSpecs.isEmpty() || !methodSpecs.isEmpty() || !typeSpecs.isEmpty());
+          && (!fieldSpecs.isEmpty() || !methodSpecs.isEmpty() || !typeSpecs.isEmpty());
       for (Iterator<Map.Entry<String, TypeSpec>> i = enumConstants.entrySet().iterator();
-          i.hasNext(); ) {
+           i.hasNext(); ) {
         Map.Entry<String, TypeSpec> enumConstant = i.next();
         if (!firstMember) codeWriter.emit("\n");
         enumConstant.getValue().emit(codeWriter, enumConstant.getKey(), Collections.emptySet());
@@ -399,9 +400,9 @@ public final class TypeSpec {
     private final Set<Modifier> asMemberModifiers;
 
     Kind(Set<Modifier> implicitFieldModifiers,
-        Set<Modifier> implicitMethodModifiers,
-        Set<Modifier> implicitTypeModifiers,
-        Set<Modifier> asMemberModifiers) {
+         Set<Modifier> implicitMethodModifiers,
+         Set<Modifier> implicitTypeModifiers,
+         Set<Modifier> asMemberModifiers) {
       this.implicitFieldModifiers = implicitFieldModifiers;
       this.implicitMethodModifiers = implicitMethodModifiers;
       this.implicitTypeModifiers = implicitTypeModifiers;
@@ -409,19 +410,16 @@ public final class TypeSpec {
     }
   }
 
-  public static final class Builder {
+  public static final class Builder extends AbstractSpecBuilder<Builder, TypeSpec> {
     private final Kind kind;
     private final String name;
     private final CodeBlock anonymousTypeArguments;
 
-    private final CodeBlock.Builder javadoc = CodeBlock.builder();
     private TypeName superclass = ClassName.OBJECT;
     private final CodeBlock.Builder staticBlock = CodeBlock.builder();
     private final CodeBlock.Builder initializerBlock = CodeBlock.builder();
 
     public final Map<String, TypeSpec> enumConstants = new LinkedHashMap<>();
-    public final List<AnnotationSpec> annotations = new ArrayList<>();
-    public final List<Modifier> modifiers = new ArrayList<>();
     public final List<TypeVariableName> typeVariables = new ArrayList<>();
     public final List<TypeName> superinterfaces = new ArrayList<>();
     public final List<FieldSpec> fieldSpecs = new ArrayList<>();
@@ -431,48 +429,19 @@ public final class TypeSpec {
     public final Set<String> alwaysQualifiedNames = new LinkedHashSet<>();
 
     private Builder(Kind kind, String name,
-        CodeBlock anonymousTypeArguments) {
+                    CodeBlock anonymousTypeArguments) {
       checkArgument(name == null || SourceVersion.isName(name), "not a valid name: %s", name);
       this.kind = kind;
       this.name = name;
       this.anonymousTypeArguments = anonymousTypeArguments;
     }
 
-    public Builder addJavadoc(String format, Object... args) {
-      javadoc.add(format, args);
+    @Override protected Builder self() {
       return this;
     }
 
-    public Builder addJavadoc(CodeBlock block) {
-      javadoc.add(block);
-      return this;
-    }
-
-    public Builder addAnnotations(Iterable<AnnotationSpec> annotationSpecs) {
-      checkArgument(annotationSpecs != null, "annotationSpecs == null");
-      for (AnnotationSpec annotationSpec : annotationSpecs) {
-        this.annotations.add(annotationSpec);
-      }
-      return this;
-    }
-
-    public Builder addAnnotation(AnnotationSpec annotationSpec) {
+    @Override protected void validateAnnotation(AnnotationSpec annotationSpec) {
       checkNotNull(annotationSpec, "annotationSpec == null");
-      this.annotations.add(annotationSpec);
-      return this;
-    }
-
-    public Builder addAnnotation(ClassName annotation) {
-      return addAnnotation(AnnotationSpec.builder(annotation).build());
-    }
-
-    public Builder addAnnotation(Class<?> annotation) {
-      return addAnnotation(ClassName.get(annotation));
-    }
-
-    public Builder addModifiers(Modifier... modifiers) {
-      Collections.addAll(this.modifiers, modifiers);
-      return this;
     }
 
     public Builder addTypeVariables(Iterable<TypeVariableName> typeVariables) {
@@ -570,7 +539,7 @@ public final class TypeSpec {
     }
 
     public Builder addSuperinterface(TypeMirror superinterface,
-        boolean avoidNestedTypeNameClashes) {
+                                     boolean avoidNestedTypeNameClashes) {
       addSuperinterface(TypeName.get(superinterface));
       if (avoidNestedTypeNameClashes && superinterface instanceof DeclaredType) {
         TypeElement superInterfaceElement =
@@ -754,7 +723,22 @@ public final class TypeSpec {
       return this;
     }
 
-    public TypeSpec build() {
+    @Override protected void validate() {
+      validateAnnotationsAndModifiers();
+      validateSuperinterfacesAndTypeVariables();
+      validateEnumConstants();
+      validateFields();
+      validateMethodRules();
+      validateNestedTypes();
+      validateAbstractMethods();
+      validateAnonymousSupertypes();
+    }
+
+    @Override protected TypeSpec createSpec() {
+      return new TypeSpec(this);
+    }
+
+    private void validateAnnotationsAndModifiers() {
       for (AnnotationSpec annotationSpec : annotations) {
         checkNotNull(annotationSpec, "annotationSpec == null");
       }
@@ -765,7 +749,9 @@ public final class TypeSpec {
           checkArgument(modifier != null, "modifiers contain null");
         }
       }
+    }
 
+    private void validateSuperinterfacesAndTypeVariables() {
       for (TypeName superinterface : superinterfaces) {
         checkArgument(superinterface != null, "superinterfaces contains null");
       }
@@ -777,68 +763,87 @@ public final class TypeSpec {
           checkArgument(typeVariableName != null, "typeVariables contain null");
         }
       }
+    }
 
+    private void validateEnumConstants() {
       for (Map.Entry<String, TypeSpec> enumConstant : enumConstants.entrySet()) {
         checkState(kind == Kind.ENUM, "%s is not enum", this.name);
         checkArgument(enumConstant.getValue().anonymousTypeArguments != null,
             "enum constants must have anonymous type arguments");
         checkArgument(SourceVersion.isName(name), "not a valid enum constant: %s", name);
       }
+    }
 
+    private void validateFields() {
+      if (kind != Kind.INTERFACE && kind != Kind.ANNOTATION) {
+        return;
+      }
+      Set<Modifier> required = EnumSet.of(Modifier.STATIC, Modifier.FINAL);
       for (FieldSpec fieldSpec : fieldSpecs) {
-        if (kind == Kind.INTERFACE || kind == Kind.ANNOTATION) {
-          requireExactlyOneOf(fieldSpec.modifiers, Modifier.PUBLIC, Modifier.PRIVATE);
-          Set<Modifier> check = EnumSet.of(Modifier.STATIC, Modifier.FINAL);
-          checkState(fieldSpec.modifiers.containsAll(check), "%s %s.%s requires modifiers %s",
-              kind, name, fieldSpec.name, check);
-        }
+        requireExactlyOneOf(fieldSpec.modifiers, Modifier.PUBLIC, Modifier.PRIVATE);
+        checkState(fieldSpec.modifiers.containsAll(required), "%s %s.%s requires modifiers %s",
+            kind, name, fieldSpec.name, required);
       }
+    }
 
+    private void validateMethodRules() {
       for (MethodSpec methodSpec : methodSpecs) {
-        if (kind == Kind.INTERFACE) {
-          requireExactlyOneOf(methodSpec.modifiers, Modifier.PUBLIC, Modifier.PRIVATE);
-          if (methodSpec.modifiers.contains(Modifier.PRIVATE)) {
-            checkState(!methodSpec.hasModifier(Modifier.DEFAULT),
-                "%s %s.%s cannot be private and default", kind, name, methodSpec.name);
-            checkState(!methodSpec.hasModifier(Modifier.ABSTRACT),
-                "%s %s.%s cannot be private and abstract", kind, name, methodSpec.name);
-          } else {
-            requireExactlyOneOf(methodSpec.modifiers, Modifier.ABSTRACT, Modifier.STATIC,
-                Modifier.DEFAULT);
-          }
-        } else if (kind == Kind.ANNOTATION) {
-          checkState(methodSpec.modifiers.equals(kind.implicitMethodModifiers),
-              "%s %s.%s requires modifiers %s",
-              kind, name, methodSpec.name, kind.implicitMethodModifiers);
-        }
-        if (kind != Kind.ANNOTATION) {
-          checkState(methodSpec.defaultValue == null, "%s %s.%s cannot have a default value",
-              kind, name, methodSpec.name);
-        }
-        if (kind != Kind.INTERFACE) {
-          checkState(!methodSpec.hasModifier(Modifier.DEFAULT), "%s %s.%s cannot be default",
-              kind, name, methodSpec.name);
-        }
+        validateMethodForKind(methodSpec);
       }
+    }
 
+    private void validateMethodForKind(MethodSpec methodSpec) {
+      if (kind == Kind.INTERFACE) {
+        validateInterfaceMethod(methodSpec);
+      } else if (kind == Kind.ANNOTATION) {
+        checkState(methodSpec.modifiers.equals(kind.implicitMethodModifiers),
+            "%s %s.%s requires modifiers %s",
+            kind, name, methodSpec.name, kind.implicitMethodModifiers);
+      }
+      if (kind != Kind.ANNOTATION) {
+        checkState(methodSpec.defaultValue == null, "%s %s.%s cannot have a default value",
+            kind, name, methodSpec.name);
+      }
+      if (kind != Kind.INTERFACE) {
+        checkState(!methodSpec.hasModifier(Modifier.DEFAULT), "%s %s.%s cannot be default",
+            kind, name, methodSpec.name);
+      }
+    }
+
+    private void validateInterfaceMethod(MethodSpec methodSpec) {
+      requireExactlyOneOf(methodSpec.modifiers, Modifier.PUBLIC, Modifier.PRIVATE);
+      if (methodSpec.modifiers.contains(Modifier.PRIVATE)) {
+        checkState(!methodSpec.hasModifier(Modifier.DEFAULT),
+            "%s %s.%s cannot be private and default", kind, name, methodSpec.name);
+        checkState(!methodSpec.hasModifier(Modifier.ABSTRACT),
+            "%s %s.%s cannot be private and abstract", kind, name, methodSpec.name);
+      } else {
+        requireExactlyOneOf(methodSpec.modifiers, Modifier.ABSTRACT, Modifier.STATIC,
+            Modifier.DEFAULT);
+      }
+    }
+
+    private void validateNestedTypes() {
       for (TypeSpec typeSpec : typeSpecs) {
         checkArgument(typeSpec.modifiers.containsAll(kind.implicitTypeModifiers),
             "%s %s.%s requires modifiers %s", kind, name, typeSpec.name,
             kind.implicitTypeModifiers);
       }
+    }
 
+    private void validateAbstractMethods() {
       boolean isAbstract = modifiers.contains(Modifier.ABSTRACT) || kind != Kind.CLASS;
       for (MethodSpec methodSpec : methodSpecs) {
         checkArgument(isAbstract || !methodSpec.hasModifier(Modifier.ABSTRACT),
             "non-abstract type %s cannot declare abstract method %s", name, methodSpec.name);
       }
+    }
 
+    private void validateAnonymousSupertypes() {
       boolean superclassIsObject = superclass.equals(ClassName.OBJECT);
       int interestingSupertypeCount = (superclassIsObject ? 0 : 1) + superinterfaces.size();
       checkArgument(anonymousTypeArguments == null || interestingSupertypeCount <= 1,
           "anonymous type has too many supertypes");
-
-      return new TypeSpec(this);
     }
   }
 }
