@@ -74,7 +74,7 @@ public final class ArrayTypeName extends TypeName {
       return out.emit(varargs ? "..." : "[]");
     }
     out.emit("[]");
-    return TypeName.asArray(componentType) .emitBrackets(out, varargs);
+    return TypeName.asArray(componentType).emitBrackets(out, varargs);
   }
 
 
