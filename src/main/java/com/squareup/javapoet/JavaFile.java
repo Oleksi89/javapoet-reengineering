@@ -27,10 +27,8 @@ import java.nio.charset.Charset;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
-import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 import javax.annotation.processing.Filer;
@@ -44,18 +42,7 @@ import static com.squareup.javapoet.util.PoetUtils.checkNotNull;
 import static java.nio.charset.StandardCharsets.UTF_8;
 
 /** A Java file containing a single top level class. */
-public final class JavaFile {
-  private static final Appendable NULL_APPENDABLE = new Appendable() {
-    @Override public Appendable append(CharSequence charSequence) {
-      return this;
-    }
-    @Override public Appendable append(CharSequence charSequence, int start, int end) {
-      return this;
-    }
-    @Override public Appendable append(char c) {
-      return this;
-    }
-  };
+public final class JavaFile implements CodeElement {
 
   public final CodeBlock fileComment;
   public final String packageName;
@@ -86,25 +73,29 @@ public final class JavaFile {
   }
 
   public void writeTo(Appendable out) throws IOException {
-    // First pass: emit the entire class, just to collect the types we'll need to import.
-    CodeWriter importsCollector = new CodeWriter(
-        NULL_APPENDABLE,
-        indent,
-        staticImports,
-        alwaysQualify
-    );
-    emit(importsCollector);
-    Map<String, ClassName> suggestedImports = importsCollector.suggestedImports();
-
-    // Second pass: write the code, taking advantage of the imports.
-    CodeWriter codeWriter
-        = new CodeWriter(out, indent, suggestedImports, staticImports, alwaysQualify);
-    emit(codeWriter);
+    CodeEmitterRegistry.provider().writeJavaFile(this, out);
   }
 
   /** Writes this to {@code directory} as UTF-8 using the standard directory structure. */
   public void writeTo(Path directory) throws IOException {
     writeToPath(directory);
+  }
+
+
+  public Set<String> staticImports() {
+    return staticImports;
+  }
+
+  public Set<String> alwaysQualify() {
+    return alwaysQualify;
+  }
+
+  public String indent() {
+    return indent;
+  }
+
+  @Override public void accept(CodeElementVisitor visitor) {
+    visitor.visitJavaFile(this);
   }
 
   /**
@@ -178,46 +169,6 @@ public final class JavaFile {
       }
       throw e;
     }
-  }
-
-  private void emit(CodeWriter codeWriter) throws IOException {
-    codeWriter.pushPackage(packageName);
-
-    if (!fileComment.isEmpty()) {
-      codeWriter.emitComment(fileComment);
-    }
-
-    if (!packageName.isEmpty()) {
-      codeWriter.emit("package $L;\n", packageName);
-      codeWriter.emit("\n");
-    }
-
-    if (!staticImports.isEmpty()) {
-      for (String signature : staticImports) {
-        codeWriter.emit("import static $L;\n", signature);
-      }
-      codeWriter.emit("\n");
-    }
-
-    int importedTypesCount = 0;
-    for (ClassName className : new TreeSet<>(codeWriter.importedTypes().values())) {
-      // TODO what about nested types like java.util.Map.Entry?
-      if (skipJavaLangImports
-          && className.packageName().equals("java.lang")
-          && !alwaysQualify.contains(className.simpleName)) {
-        continue;
-      }
-      codeWriter.emit("import $L;\n", className.withoutAnnotations());
-      importedTypesCount++;
-    }
-
-    if (importedTypesCount > 0) {
-      codeWriter.emit("\n");
-    }
-
-    typeSpec.emit(codeWriter, null, Collections.emptySet());
-
-    codeWriter.popPackage();
   }
 
   @Override public boolean equals(Object o) {

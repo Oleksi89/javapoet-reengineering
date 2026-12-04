@@ -17,7 +17,6 @@ package com.squareup.javapoet;
 
 import com.squareup.javapoet.util.PoetUtils;
 
-import java.io.IOException;
 import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.Type;
 import java.util.ArrayList;
@@ -25,11 +24,9 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.EnumSet;
 import java.util.HashSet;
-import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import javax.lang.model.SourceVersion;
@@ -47,7 +44,7 @@ import static com.squareup.javapoet.util.PoetUtils.checkState;
 import static com.squareup.javapoet.util.PoetUtils.requireExactlyOneOf;
 
 /** A generated class, interface, or enum declaration. */
-public final class TypeSpec {
+public final class TypeSpec implements CodeElement {
   public final Kind kind;
   public final String name;
   public final CodeBlock anonymousTypeArguments;
@@ -94,32 +91,6 @@ public final class TypeSpec {
     }
 
     this.originatingElements = PoetUtils.immutableList(originatingElementsMutable);
-  }
-
-  /**
-   * Creates a dummy type spec for type-resolution only (in CodeWriter)
-   * while emitting the type declaration but before entering the type body.
-   */
-  private TypeSpec(TypeSpec type) {
-    assert type.anonymousTypeArguments == null;
-    this.kind = type.kind;
-    this.name = type.name;
-    this.anonymousTypeArguments = null;
-    this.javadoc = type.javadoc;
-    this.annotations = Collections.emptyList();
-    this.modifiers = Collections.emptySet();
-    this.typeVariables = Collections.emptyList();
-    this.superclass = null;
-    this.superinterfaces = Collections.emptyList();
-    this.enumConstants = Collections.emptyMap();
-    this.fieldSpecs = Collections.emptyList();
-    this.staticBlock = type.staticBlock;
-    this.initializerBlock = type.initializerBlock;
-    this.methodSpecs = Collections.emptyList();
-    this.typeSpecs = Collections.emptyList();
-    this.originatingElements = Collections.emptyList();
-    this.nestedTypesSimpleNames = Collections.emptySet();
-    this.alwaysQualifiedNames = Collections.emptySet();
   }
 
   public boolean hasModifier(Modifier modifier) {
@@ -185,168 +156,6 @@ public final class TypeSpec {
     return builder;
   }
 
-  void emit(CodeWriter codeWriter, String enumName, Set<Modifier> implicitModifiers)
-      throws IOException {
-    // Nested classes interrupt wrapped line indentation. Stash the current wrapping state and put
-    // it back afterwards when this type is complete.
-    int previousStatementLine = codeWriter.statementLine;
-    codeWriter.statementLine = -1;
-
-    try {
-      if (enumName != null) {
-        codeWriter.emitJavadoc(javadoc);
-        codeWriter.emitAnnotations(annotations, false);
-        codeWriter.emit("$L", enumName);
-        if (!anonymousTypeArguments.formatParts.isEmpty()) {
-          codeWriter.emit("(");
-          codeWriter.emit(anonymousTypeArguments);
-          codeWriter.emit(")");
-        }
-        if (fieldSpecs.isEmpty() && methodSpecs.isEmpty() && typeSpecs.isEmpty()) {
-          return; // Avoid unnecessary braces "{}".
-        }
-        codeWriter.emit(" {\n");
-      } else if (anonymousTypeArguments != null) {
-        TypeName supertype = !superinterfaces.isEmpty() ? superinterfaces.get(0) : superclass;
-        codeWriter.emit("new $T(", supertype);
-        codeWriter.emit(anonymousTypeArguments);
-        codeWriter.emit(") {\n");
-      } else {
-        // Push an empty type (specifically without nested types) for type-resolution.
-        codeWriter.pushType(new TypeSpec(this));
-
-        codeWriter.emitJavadoc(javadoc);
-        codeWriter.emitAnnotations(annotations, false);
-        codeWriter.emitModifiers(modifiers,
-            PoetUtils.union(implicitModifiers, kind.asMemberModifiers));
-        if (kind == Kind.ANNOTATION) {
-          codeWriter.emit("$L $L", "@interface", name);
-        } else {
-          codeWriter.emit("$L $L", kind.name().toLowerCase(Locale.US), name);
-        }
-        codeWriter.emitTypeVariables(typeVariables);
-
-        List<TypeName> extendsTypes;
-        List<TypeName> implementsTypes;
-        if (kind == Kind.INTERFACE) {
-          extendsTypes = superinterfaces;
-          implementsTypes = Collections.emptyList();
-        } else {
-          extendsTypes = superclass.equals(ClassName.OBJECT)
-              ? Collections.emptyList()
-              : Collections.singletonList(superclass);
-          implementsTypes = superinterfaces;
-        }
-
-        if (!extendsTypes.isEmpty()) {
-          codeWriter.emit(" extends");
-          boolean firstType = true;
-          for (TypeName type : extendsTypes) {
-            if (!firstType) codeWriter.emit(",");
-            codeWriter.emit(" $T", type);
-            firstType = false;
-          }
-        }
-
-        if (!implementsTypes.isEmpty()) {
-          codeWriter.emit(" implements");
-          boolean firstType = true;
-          for (TypeName type : implementsTypes) {
-            if (!firstType) codeWriter.emit(",");
-            codeWriter.emit(" $T", type);
-            firstType = false;
-          }
-        }
-
-        codeWriter.popType();
-        codeWriter.emit(" {\n");
-      }
-
-      codeWriter.pushType(this);
-      codeWriter.indent();
-      boolean firstMember = true;
-      boolean needsSeparator = kind == Kind.ENUM
-          && (!fieldSpecs.isEmpty() || !methodSpecs.isEmpty() || !typeSpecs.isEmpty());
-      for (Iterator<Map.Entry<String, TypeSpec>> i = enumConstants.entrySet().iterator();
-           i.hasNext(); ) {
-        Map.Entry<String, TypeSpec> enumConstant = i.next();
-        if (!firstMember) codeWriter.emit("\n");
-        enumConstant.getValue().emit(codeWriter, enumConstant.getKey(), Collections.emptySet());
-        firstMember = false;
-        if (i.hasNext()) {
-          codeWriter.emit(",\n");
-        } else if (!needsSeparator) {
-          codeWriter.emit("\n");
-        }
-      }
-
-      if (needsSeparator) codeWriter.emit(";\n");
-
-      // Static fields.
-      for (FieldSpec fieldSpec : fieldSpecs) {
-        if (!fieldSpec.hasModifier(Modifier.STATIC)) continue;
-        if (!firstMember) codeWriter.emit("\n");
-        fieldSpec.emit(codeWriter, kind.implicitFieldModifiers);
-        firstMember = false;
-      }
-
-      if (!staticBlock.isEmpty()) {
-        if (!firstMember) codeWriter.emit("\n");
-        codeWriter.emit(staticBlock);
-        firstMember = false;
-      }
-
-      // Non-static fields.
-      for (FieldSpec fieldSpec : fieldSpecs) {
-        if (fieldSpec.hasModifier(Modifier.STATIC)) continue;
-        if (!firstMember) codeWriter.emit("\n");
-        fieldSpec.emit(codeWriter, kind.implicitFieldModifiers);
-        firstMember = false;
-      }
-
-      // Initializer block.
-      if (!initializerBlock.isEmpty()) {
-        if (!firstMember) codeWriter.emit("\n");
-        codeWriter.emit(initializerBlock);
-        firstMember = false;
-      }
-
-      // Constructors.
-      for (MethodSpec methodSpec : methodSpecs) {
-        if (!methodSpec.isConstructor()) continue;
-        if (!firstMember) codeWriter.emit("\n");
-        methodSpec.emit(codeWriter, name, kind.implicitMethodModifiers);
-        firstMember = false;
-      }
-
-      // Methods (static and non-static).
-      for (MethodSpec methodSpec : methodSpecs) {
-        if (methodSpec.isConstructor()) continue;
-        if (!firstMember) codeWriter.emit("\n");
-        methodSpec.emit(codeWriter, name, kind.implicitMethodModifiers);
-        firstMember = false;
-      }
-
-      // Types.
-      for (TypeSpec typeSpec : typeSpecs) {
-        if (!firstMember) codeWriter.emit("\n");
-        typeSpec.emit(codeWriter, null, kind.implicitTypeModifiers);
-        firstMember = false;
-      }
-
-      codeWriter.unindent();
-      codeWriter.popType();
-      codeWriter.popTypeVariables(typeVariables);
-
-      codeWriter.emit("}");
-      if (enumName == null && anonymousTypeArguments == null) {
-        codeWriter.emit("\n"); // If this type isn't also a value, include a trailing newline.
-      }
-    } finally {
-      codeWriter.statementLine = previousStatementLine;
-    }
-  }
-
   @Override public boolean equals(Object o) {
     if (this == o) return true;
     if (o == null) return false;
@@ -359,14 +168,15 @@ public final class TypeSpec {
   }
 
   @Override public String toString() {
-    StringBuilder out = new StringBuilder();
-    try {
-      CodeWriter codeWriter = new CodeWriter(out);
-      emit(codeWriter, null, Collections.emptySet());
-      return out.toString();
-    } catch (IOException e) {
-      throw new AssertionError();
-    }
+    return CodeEmitterRegistry.provider().formatElement(this);
+  }
+
+  public Set<String> nestedTypesSimpleNames() {
+    return Collections.unmodifiableSet(nestedTypesSimpleNames);
+  }
+
+  @Override public void accept(CodeElementVisitor visitor) {
+    visitor.visitTypeSpec(this);
   }
 
   public enum Kind {
@@ -398,6 +208,22 @@ public final class TypeSpec {
     private final Set<Modifier> implicitMethodModifiers;
     private final Set<Modifier> implicitTypeModifiers;
     private final Set<Modifier> asMemberModifiers;
+
+    public Set<Modifier> implicitFieldModifiers() {
+      return implicitFieldModifiers;
+    }
+
+    public Set<Modifier> implicitMethodModifiers() {
+      return implicitMethodModifiers;
+    }
+
+    public Set<Modifier> implicitTypeModifiers() {
+      return implicitTypeModifiers;
+    }
+
+    public Set<Modifier> asMemberModifiers() {
+      return asMemberModifiers;
+    }
 
     Kind(Set<Modifier> implicitFieldModifiers,
          Set<Modifier> implicitMethodModifiers,

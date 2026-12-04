@@ -15,7 +15,6 @@
  */
 package com.squareup.javapoet;
 
-import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -80,6 +79,10 @@ public final class ClassName extends TypeName implements Comparable<ClassName> {
 
   @Override public boolean isAnnotated() {
     return super.isAnnotated() || (enclosingClassName != null && enclosingClassName.isAnnotated());
+  }
+
+  @Override public void accept(CodeElementVisitor visitor) {
+    visitor.visitClassName(this);
   }
 
   /**
@@ -249,53 +252,5 @@ public final class ClassName extends TypeName implements Comparable<ClassName> {
 
   @Override public int compareTo(ClassName o) {
     return canonicalName.compareTo(o.canonicalName);
-  }
-
-  @Override CodeWriter emit(CodeWriter out) throws IOException {
-    boolean charsEmitted = false;
-    for (ClassName className : enclosingClasses()) {
-      String simpleName;
-      if (charsEmitted) {
-        // We've already emitted an enclosing class. Emit as we go.
-        out.emit(".");
-        simpleName = className.simpleName;
-
-      } else if (className.isAnnotated() || className == this) {
-        // We encountered the first enclosing class that must be emitted.
-        String qualifiedName = out.lookupName(className);
-        int dot = qualifiedName.lastIndexOf('.');
-        if (dot != -1) {
-          out.emitAndIndent(qualifiedName.substring(0, dot + 1));
-          simpleName = qualifiedName.substring(dot + 1);
-          charsEmitted = true;
-        } else {
-          simpleName = qualifiedName;
-        }
-
-      } else {
-        // Don't emit this enclosing type. Keep going so we can be more precise.
-        continue;
-      }
-
-      if (className.isAnnotated()) {
-        if (charsEmitted) out.emit(" ");
-        className.emitAnnotations(out);
-      }
-
-      out.emit(simpleName);
-      charsEmitted = true;
-    }
-
-    return out;
-  }
-
-  /** Returns all enclosing classes in this, outermost first. */
-  private List<ClassName> enclosingClasses() {
-    List<ClassName> result = new ArrayList<>();
-    for (ClassName c = this; c != null; c = c.enclosingClassName) {
-      result.add(c);
-    }
-    Collections.reverse(result);
-    return result;
   }
 }

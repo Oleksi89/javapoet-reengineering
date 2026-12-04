@@ -15,7 +15,6 @@
  */
 package com.squareup.javapoet;
 
-import java.io.IOException;
 import java.lang.reflect.Type;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -49,6 +48,10 @@ public final class TypeVariableName extends TypeName {
     }
   }
 
+  @Override public void accept(CodeElementVisitor visitor) {
+    visitor.visitTypeVariableName(this);
+  }
+
   @Override public TypeVariableName annotated(List<AnnotationSpec> annotations) {
     return new TypeVariableName(name, bounds, annotations);
   }
@@ -77,11 +80,6 @@ public final class TypeVariableName extends TypeName {
     List<TypeName> boundsNoObject = new ArrayList<>(bounds);
     boundsNoObject.remove(OBJECT);
     return new TypeVariableName(name, Collections.unmodifiableList(boundsNoObject));
-  }
-
-  @Override CodeWriter emit(CodeWriter out) throws IOException {
-    emitAnnotations(out);
-    return out.emitAndIndent(name);
   }
 
   /** Returns type variable named {@code name} without bounds. */

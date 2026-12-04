@@ -15,7 +15,6 @@
  */
 package com.squareup.javapoet;
 
-import java.io.IOException;
 import java.lang.reflect.GenericArrayType;
 import java.lang.reflect.Type;
 import java.util.ArrayList;
@@ -47,36 +46,9 @@ public final class ArrayTypeName extends TypeName {
     return new ArrayTypeName(componentType);
   }
 
-  @Override CodeWriter emit(CodeWriter out) throws IOException {
-    return emit(out, false);
+  @Override public void accept(CodeElementVisitor visitor) {
+    visitor.visitArrayTypeName(this);
   }
-
-  CodeWriter emit(CodeWriter out, boolean varargs) throws IOException {
-    emitLeafType(out);
-    return emitBrackets(out, varargs);
-  }
-
-  private CodeWriter emitLeafType(CodeWriter out) throws IOException {
-    if (TypeName.asArray(componentType) != null) {
-      return TypeName.asArray(componentType).emitLeafType(out);
-    }
-    return componentType.emit(out);
-  }
-
-  private CodeWriter emitBrackets(CodeWriter out, boolean varargs) throws IOException {
-    if (isAnnotated()) {
-      out.emit(" ");
-      emitAnnotations(out);
-    }
-
-    if (TypeName.asArray(componentType) == null) {
-      // Last bracket.
-      return out.emit(varargs ? "..." : "[]");
-    }
-    out.emit("[]");
-    return TypeName.asArray(componentType).emitBrackets(out, varargs);
-  }
-
 
   /** Returns an array type whose elements are all instances of {@code componentType}. */
   public static ArrayTypeName of(TypeName componentType) {

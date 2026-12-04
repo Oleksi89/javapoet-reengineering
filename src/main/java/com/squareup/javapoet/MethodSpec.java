@@ -16,11 +16,8 @@
 package com.squareup.javapoet;
 
 import com.squareup.javapoet.util.PoetUtils;
-import java.io.IOException;
 import java.lang.reflect.Type;
 import java.util.ArrayList;
-import java.util.Collections;
-import java.util.Iterator;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -41,7 +38,7 @@ import static com.squareup.javapoet.util.PoetUtils.checkNotNull;
 import static com.squareup.javapoet.util.PoetUtils.checkState;
 
 /** A generated constructor or method declaration. */
-public final class MethodSpec {
+public final class MethodSpec implements CodeElement {
   static final String CONSTRUCTOR = "<init>";
 
   public final String name;
@@ -70,79 +67,6 @@ public final class MethodSpec {
     this.code = builder.code.build();
   }
 
-  void emit(CodeWriter codeWriter, String enclosingName, Set<Modifier> implicitModifiers)
-      throws IOException {
-    codeWriter.emitJavadoc(javadocWithParameters());
-    codeWriter.emitAnnotations(annotations, false);
-    codeWriter.emitModifiers(modifiers, implicitModifiers);
-
-    if (!typeVariables.isEmpty()) {
-      codeWriter.emitTypeVariables(typeVariables);
-      codeWriter.emit(" ");
-    }
-
-    if (isConstructor()) {
-      codeWriter.emit("$L($Z", enclosingName);
-    } else {
-      codeWriter.emit("$T $L($Z", returnType, name);
-    }
-
-    boolean firstParameter = true;
-    for (Iterator<ParameterSpec> i = parameters.iterator(); i.hasNext(); ) {
-      ParameterSpec parameter = i.next();
-      if (!firstParameter) codeWriter.emit(",").emitWrappingSpace();
-      parameter.emit(codeWriter, !i.hasNext() && varargs);
-      firstParameter = false;
-    }
-
-    codeWriter.emit(")");
-
-    if (defaultValue != null && !defaultValue.isEmpty()) {
-      codeWriter.emit(" default ");
-      codeWriter.emit(defaultValue);
-    }
-
-    if (!exceptions.isEmpty()) {
-      codeWriter.emitWrappingSpace().emit("throws");
-      boolean firstException = true;
-      for (TypeName exception : exceptions) {
-        if (!firstException) codeWriter.emit(",");
-        codeWriter.emitWrappingSpace().emit("$T", exception);
-        firstException = false;
-      }
-    }
-
-    if (hasModifier(Modifier.ABSTRACT)) {
-      codeWriter.emit(";\n");
-    } else if (hasModifier(Modifier.NATIVE)) {
-      // Code is allowed to support stuff like GWT JSNI.
-      codeWriter.emit(code);
-      codeWriter.emit(";\n");
-    } else {
-      codeWriter.emit(" {\n");
-
-      codeWriter.indent();
-      codeWriter.emit(code, true);
-      codeWriter.unindent();
-
-      codeWriter.emit("}\n");
-    }
-    codeWriter.popTypeVariables(typeVariables);
-  }
-
-  private CodeBlock javadocWithParameters() {
-    CodeBlock.Builder builder = javadoc.toBuilder();
-    boolean emitTagNewline = true;
-    for (ParameterSpec parameterSpec : parameters) {
-      if (!parameterSpec.javadoc.isEmpty()) {
-        // Emit a new line before @param section only if the method javadoc is present.
-        if (emitTagNewline && !javadoc.isEmpty()) builder.add("\n");
-        emitTagNewline = false;
-        builder.add("@param $L $L", parameterSpec.name, parameterSpec.javadoc);
-      }
-    }
-    return builder.build();
-  }
 
   public boolean hasModifier(Modifier modifier) {
     return modifiers.contains(modifier);
@@ -163,15 +87,12 @@ public final class MethodSpec {
     return toString().hashCode();
   }
 
+  @Override public void accept(CodeElementVisitor visitor) {
+    visitor.visitMethodSpec(this);
+  }
+
   @Override public String toString() {
-    StringBuilder out = new StringBuilder();
-    try {
-      CodeWriter codeWriter = new CodeWriter(out);
-      emit(codeWriter, "Constructor", Collections.emptySet());
-      return out.toString();
-    } catch (IOException e) {
-      throw new AssertionError();
-    }
+    return CodeEmitterRegistry.provider().formatElement(this);
   }
 
   public static Builder methodBuilder(String name) {

@@ -16,9 +16,7 @@
 package com.squareup.javapoet;
 
 import com.squareup.javapoet.util.PoetUtils;
-import java.io.IOException;
 import java.lang.reflect.Type;
-import java.util.Collections;
 import java.util.List;
 import java.util.Set;
 import javax.lang.model.SourceVersion;
@@ -29,7 +27,7 @@ import static com.squareup.javapoet.util.PoetUtils.checkNotNull;
 import static com.squareup.javapoet.util.PoetUtils.checkState;
 
 /** A generated field declaration. */
-public final class FieldSpec {
+public final class FieldSpec implements CodeElement {
   public final TypeName type;
   public final String name;
   public final CodeBlock javadoc;
@@ -52,18 +50,6 @@ public final class FieldSpec {
     return modifiers.contains(modifier);
   }
 
-  void emit(CodeWriter codeWriter, Set<Modifier> implicitModifiers) throws IOException {
-    codeWriter.emitJavadoc(javadoc);
-    codeWriter.emitAnnotations(annotations, false);
-    codeWriter.emitModifiers(modifiers, implicitModifiers);
-    codeWriter.emit("$T $L", type, name);
-    if (!initializer.isEmpty()) {
-      codeWriter.emit(" = ");
-      codeWriter.emit(initializer);
-    }
-    codeWriter.emit(";\n");
-  }
-
   @Override public boolean equals(Object o) {
     if (this == o) return true;
     if (o == null) return false;
@@ -75,15 +61,12 @@ public final class FieldSpec {
     return toString().hashCode();
   }
 
+  @Override public void accept(CodeElementVisitor visitor) {
+    visitor.visitFieldSpec(this);
+  }
+
   @Override public String toString() {
-    StringBuilder out = new StringBuilder();
-    try {
-      CodeWriter codeWriter = new CodeWriter(out);
-      emit(codeWriter, Collections.emptySet());
-      return out.toString();
-    } catch (IOException e) {
-      throw new AssertionError();
-    }
+    return CodeEmitterRegistry.provider().formatElement(this);
   }
 
   public static Builder builder(TypeName type, String name, Modifier... modifiers) {

@@ -16,7 +16,6 @@
 package com.squareup.javapoet;
 
 import com.squareup.javapoet.util.PoetUtils;
-import java.io.IOException;
 import java.lang.reflect.GenericArrayType;
 import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.Type;
@@ -66,7 +65,7 @@ import javax.lang.model.util.SimpleTypeVisitor8;
  * {@code Set<Long>}, use the factory methods on {@link ArrayTypeName}, {@link
  * ParameterizedTypeName}, {@link TypeVariableName}, and {@link WildcardTypeName}.
  */
-public class TypeName {
+public class TypeName implements CodeElement {
   public static final TypeName VOID = new TypeName("void");
   public static final TypeName BOOLEAN = new TypeName("boolean");
   public static final TypeName BYTE = new TypeName("byte");
@@ -213,40 +212,22 @@ public class TypeName {
     return toString().hashCode();
   }
 
+  public String keyword() {
+    return keyword;
+  }
+
+  @Override public void accept(CodeElementVisitor visitor) {
+    visitor.visitTypeName(this);
+  }
+
   @Override public final String toString() {
     String result = cachedString;
     if (result == null) {
-      try {
-        StringBuilder resultBuilder = new StringBuilder();
-        CodeWriter codeWriter = new CodeWriter(resultBuilder);
-        emit(codeWriter);
-        result = resultBuilder.toString();
-        cachedString = result;
-      } catch (IOException e) {
-        throw new AssertionError();
-      }
+      result = CodeEmitterRegistry.provider().formatElement(this);
+      cachedString = result;
     }
     return result;
   }
-
-  CodeWriter emit(CodeWriter out) throws IOException {
-    if (keyword == null) throw new AssertionError();
-
-    if (isAnnotated()) {
-      out.emit("");
-      emitAnnotations(out);
-    }
-    return out.emitAndIndent(keyword);
-  }
-
-  CodeWriter emitAnnotations(CodeWriter out) throws IOException {
-    for (AnnotationSpec annotation : annotations) {
-      annotation.emit(out, true);
-      out.emit(" ");
-    }
-    return out;
-  }
-
 
   /** Returns a type name equivalent to {@code mirror}. */
   public static TypeName get(TypeMirror mirror) {

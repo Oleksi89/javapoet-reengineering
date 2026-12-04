@@ -17,7 +17,6 @@ package com.squareup.javapoet;
 
 import com.squareup.javapoet.util.PoetUtils;
 
-import java.io.IOException;
 import java.lang.reflect.Type;
 import java.util.ArrayList;
 import java.util.List;
@@ -32,7 +31,7 @@ import static com.squareup.javapoet.util.PoetUtils.checkArgument;
 import static com.squareup.javapoet.util.PoetUtils.checkNotNull;
 
 /** A generated parameter declaration. */
-public final class ParameterSpec {
+public final class ParameterSpec implements CodeElement {
   public final String name;
   public final List<AnnotationSpec> annotations;
   public final Set<Modifier> modifiers;
@@ -51,17 +50,6 @@ public final class ParameterSpec {
     return modifiers.contains(modifier);
   }
 
-  void emit(CodeWriter codeWriter, boolean varargs) throws IOException {
-    codeWriter.emitAnnotations(annotations, true);
-    codeWriter.emitModifiers(modifiers);
-    if (varargs) {
-      TypeName.asArray(type).emit(codeWriter, true);
-    } else {
-      type.emit(codeWriter);
-    }
-    codeWriter.emit(" $L", name);
-  }
-
   @Override public boolean equals(Object o) {
     if (this == o) return true;
     if (o == null) return false;
@@ -73,15 +61,12 @@ public final class ParameterSpec {
     return toString().hashCode();
   }
 
+  @Override public void accept(CodeElementVisitor visitor) {
+    visitor.visitParameterSpec(this);
+  }
+
   @Override public String toString() {
-    StringBuilder out = new StringBuilder();
-    try {
-      CodeWriter codeWriter = new CodeWriter(out);
-      emit(codeWriter, false);
-      return out.toString();
-    } catch (IOException e) {
-      throw new AssertionError();
-    }
+    return CodeEmitterRegistry.provider().formatElement(this);
   }
 
   public static ParameterSpec get(VariableElement element) {

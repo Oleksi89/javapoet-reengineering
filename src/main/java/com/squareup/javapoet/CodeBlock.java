@@ -19,7 +19,6 @@ import com.squareup.javapoet.parser.FormatToken;
 import com.squareup.javapoet.parser.FormatTokenParser;
 import com.squareup.javapoet.util.PoetUtils;
 
-import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -61,7 +60,7 @@ import static com.squareup.javapoet.util.PoetUtils.checkArgument;
  *   <li>{@code $]} ends a statement.
  * </ul>
  */
-public final class CodeBlock {
+public final class CodeBlock implements CodeElement {
   /**
    * A heterogeneous list containing string literals and value placeholders.
    */
@@ -98,15 +97,12 @@ public final class CodeBlock {
     return toString().hashCode();
   }
 
-  @Override
-  public String toString() {
-    StringBuilder out = new StringBuilder();
-    try {
-      new CodeWriter(out).emit(this);
-      return out.toString();
-    } catch (IOException e) {
-      throw new AssertionError();
-    }
+  @Override public void accept(CodeElementVisitor visitor) {
+    visitor.visitCodeBlock(this);
+  }
+
+  @Override public String toString() {
+    return CodeEmitterRegistry.provider().formatElement(this);
   }
 
   public static CodeBlock of(String format, Object... args) {

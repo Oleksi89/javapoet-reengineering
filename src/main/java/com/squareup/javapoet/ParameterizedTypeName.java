@@ -16,7 +16,6 @@
 package com.squareup.javapoet;
 
 import com.squareup.javapoet.util.PoetUtils;
-import java.io.IOException;
 import java.lang.reflect.Modifier;
 import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.Type;
@@ -65,29 +64,12 @@ public final class ParameterizedTypeName extends TypeName {
         enclosingType, rawType.withoutAnnotations(), typeArguments, new ArrayList<>());
   }
 
-  @Override CodeWriter emit(CodeWriter out) throws IOException {
-    if (enclosingType != null) {
-      enclosingType.emit(out);
-      out.emit(".");
-      if (isAnnotated()) {
-        out.emit(" ");
-        emitAnnotations(out);
-      }
-      out.emit(rawType.simpleName());
-    } else {
-      rawType.emit(out);
-    }
-    if (!typeArguments.isEmpty()) {
-      out.emitAndIndent("<");
-      boolean firstParameter = true;
-      for (TypeName parameter : typeArguments) {
-        if (!firstParameter) out.emitAndIndent(", ");
-        parameter.emit(out);
-        firstParameter = false;
-      }
-      out.emitAndIndent(">");
-    }
-    return out;
+  public ParameterizedTypeName enclosingType() {
+    return enclosingType;
+  }
+
+  @Override public void accept(CodeElementVisitor visitor) {
+    visitor.visitParameterizedTypeName(this);
   }
 
   /**
